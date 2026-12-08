@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Naughty or Nice</title>
+<style>
+  :root { --bg:#0b0f14; --red:#ff5a5a; --green:#43e08a; --line:#1c2530; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--bg); color:#e8edf2;
+    font-family:-apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+  body { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:manipulation; }
+
+  header { position:sticky; top:0; z-index:5; background:rgba(11,15,20,.97);
+    padding:calc(env(safe-area-inset-top) + 10px) 12px 0; border-bottom:1px solid #2a3542; }
+  form { display:flex; gap:8px; margin:0 0 10px; }
+  input { flex:1; min-width:0; font-size:16px; padding:10px 12px; border-radius:10px;
+    border:1px solid #2a3542; background:#121a23; color:#fff; outline:none;
+    user-select:text; -webkit-user-select:text; }
+  input:focus { border-color:#4a5b6e; }
+  form button { font-size:15px; padding:0 16px; border-radius:10px; border:1px solid #2a3542;
+    background:#1a2531; color:#e8edf2; }
+  .heads { display:grid; grid-template-columns:1fr 1fr; text-align:center; font-weight:800;
+    letter-spacing:.14em; padding:4px 0 9px; font-size:15px; }
+  .heads .n { color:var(--red); }
+  .heads .g { color:var(--green); }
+
+  .row { display:grid; grid-template-columns:1fr 1fr; }
+  .cell { padding:12px 8px; text-align:center; font-size:15px; line-height:1.25;
+    border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+  .cell.n { color:var(--red); border-right:1px solid var(--line); }
+  .cell.g { color:var(--green); }
+  .cell.hit { font-weight:800; font-size:18px; animation:pulse 1.4s ease-in-out infinite; }
+  .cell.n.hit { background:rgba(255,90,90,.18); box-shadow:inset 0 0 0 2px var(--red); }
+  .cell.g.hit { background:rgba(67,224,138,.18); box-shadow:inset 0 0 0 2px var(--green); }
+  @keyframes pulse { 0%,100% { filter:brightness(1); } 50% { filter:brightness(1.35); } }
+
+  #top { position:fixed; left:50%; transform:translateX(-50%);
+    bottom:calc(env(safe-area-inset-bottom) + 14px); padding:10px 18px; border-radius:999px;
+    border:1px solid #2a3542; background:#1a2531; color:#e8edf2; font-size:14px;
+    opacity:0; pointer-events:none; transition:opacity .2s; z-index:6; }
+  #top.show { opacity:1; pointer-events:auto; }
+</style>
+</head>
+<body>
+<header>
+  <form id="f" autocomplete="off">
+    <input id="q" type="text" placeholder="Look up a name" autocapitalize="words"
+           autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+    <button type="submit">Find</button>
+  </form>
+  <div class="heads"><div class="n">NAUGHTY</div><div class="g">NICE</div></div>
+</header>
+
+<main id="list"></main>
+<button id="top" type="button">&#8593; Top</button>
+
+<script>
+(function () {
+  var FIRST = ("Emma Liam Olivia Noah Ava Elijah Sophia Lucas Isabella Mason Mia Logan Amelia Ethan Harper " +
+    "James Evelyn Aiden Abigail Jackson Emily Sebastian Ella Henry Scarlett Owen Grace Wyatt Chloe Jack " +
+    "Lily Carter Aria Luke Zoe Gabriel Nora Caleb Hannah Isaac Riley Ryan Layla Nathan Penelope Leo " +
+    "Violet Hunter Stella Eli Hazel Landon Aurora Dylan Savannah Julian Brooklyn Levi Claire Adrian " +
+    "Maya Asher Willow Jonah Ruby Theo Piper Miles Cora Finn Ivy Cole Josie Brady Tessa Dean Wren " +
+    "Marcus Delia Trevor Naomi Colin Bethany Derek Lorena Felix Gwen Hector Imogen Jasper Kira " +
+    "Mateo Nadia Oscar Paige Quinn Rosa Silas Tara Victor Wendy Xavier Yara Zane Dana Greg Holly").split(" ");
+  var LAST = ("Smith Johnson Williams Brown Jones Garcia Miller Davis Rodriguez Martinez Hernandez Lopez " +
+    "Gonzalez Wilson Anderson Thomas Taylor Moore Jackson Martin Lee Perez Thompson White Harris Sanchez " +
+    "Clark Ramirez Lewis Robinson Walker Young Allen King Wright Scott Torres Nguyen Hill Flores Green " +
+    "Adams Nelson Baker Hall Rivera Campbell Mitchell Carter Roberts Gomez Phillips Evans Turner Diaz " +
+    "Parker Cruz Edwards Collins Reyes Stewart Morris Morales Murphy Cook Rogers Gutierrez Ortiz Morgan " +
+    "Cooper Peterson Bailey Reed Kelly Howard Ramos Kim Cox Ward Richardson Watson Brooks Chavez Wood " +
+    "James Bennett Gray Mendoza Ruiz Hughes Price Alvarez Castillo Sanders Patel Myers Long Ross Foster").split(" ");
+
+  var list = document.getElementById("list");
+  var header = document.querySelector("header");
+  var topBtn = document.getElementById("top");
+  var form = document.getElementById("f");
+  var input = document.getElementById("q");
+
+  var used = {};        // lowercase names that were looked up (never generated randomly)
+  var forced = null;    // "n" or "g" or null
+  var lastHit = null;
+
+  function rnd(a) { return a[Math.floor(Math.random() * a.length)]; }
+  function genName() {
+    var n;
+    do { n = rnd(FIRST) + " " + rnd(LAST); } while (used[n.toLowerCase()]);
+    return n;
+  }
+  function addRows(k) {
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < k; i++) {
+      var r = document.createElement("div");
+      r.className = "row";
+      var a = document.createElement("div"); a.className = "cell n"; a.textContent = genName();
+      var b = document.createElement("div"); b.className = "cell g"; b.textContent = genName();
+      r.appendChild(a); r.appendChild(b); frag.appendChild(r);
+    }
+    list.appendChild(frag);
+  }
+  function fill() {
+    while (document.documentElement.scrollHeight < window.innerHeight + window.scrollY + 3500) addRows(20);
+  }
+
+  var ticking = false;
+  window.addEventListener("scroll", function () {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(function () {
+      ticking = false;
+      fill();
+      topBtn.classList.toggle("show", window.scrollY > 500);
+    });
+  }, { passive: true });
+
+  function tidy(s) {
+    return s.trim().replace(/\s+/g, " ").split(" ").map(function (w) {
+      if (w === w.toLowerCase() || w === w.toUpperCase()) return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+      return w;
+    }).join(" ");
+  }
+
+  function lookup(name) {
+    var side = forced || (Math.random() < 0.5 ? "n" : "g");
+    forced = null;
+    var key = name.toLowerCase();
+    used[key] = true;
+
+    if (lastHit) lastHit.classList.remove("hit");
+    // Remove any earlier copy of this name so it never shows on both sides
+    var cells = list.querySelectorAll(".cell");
+    for (var i = 0; i < cells.length; i++) {
+      if (cells[i].textContent.toLowerCase() === key) {
+        cells[i].textContent = genName();
+        cells[i].classList.remove("hit");
+      }
+    }
+
+    // Pick a row far below the current view. The distance is random every time.
+    var hb = header.getBoundingClientRect().bottom;
+    var el = document.elementFromPoint(window.innerWidth / 2, hb + 6);
+    var cur = el && el.closest ? el.closest(".row") : null;
+    var startIdx = cur ? Array.prototype.indexOf.call(list.children, cur) : 0;
+    var idx = startIdx + 50 + Math.floor(Math.random() * 150);
+    while (list.children.length < idx + 40) addRows(20);
+    var row = list.children[idx];
+
+    var cell = row.querySelector(".cell." + side);
+    cell.textContent = name;
+    lastHit = cell;
+
+    // Wait for the keyboard to close, then scroll down the list and settle on the name
+    setTimeout(function () {
+      var r = row.getBoundingClientRect();
+      var hdr = header.getBoundingClientRect().bottom;
+      var center = (hdr + window.innerHeight) / 2;
+      var target = Math.max(0, r.top + window.scrollY - center + r.height / 2);
+      glide(target, 2400 + Math.random() * 2200, function () { cell.classList.add("hit"); });
+    }, 280);
+  }
+
+  // Spin down the list, slowing to a stop on the target
+  function glide(target, dur, done) {
+    var start = window.scrollY, t0 = performance.now();
+    cancelAnimationFrame(raf);
+    (function step(t) {
+      var p = Math.min(1, (t - t0) / dur);
+      var e = 1 - Math.pow(1 - p, 4);
+      window.scrollTo(0, start + (target - start) * e);
+      if (p < 1) raf = requestAnimationFrame(step);
+      else if (done) done();
+    })(t0);
+  }
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = tidy(input.value);
+    if (!name) return;
+    input.value = "";
+    input.blur();
+    lookup(name);
+  });
+
+  // Fast scroll to top
+  var raf = 0;
+  function toTop() {
+    var start = window.scrollY;
+    if (!start) return;
+    var t0 = performance.now(), D = 350;
+    cancelAnimationFrame(raf);
+    (function step(t) {
+      var p = Math.min(1, (t - t0) / D);
+      var e = 1 - Math.pow(1 - p, 3);
+      window.scrollTo(0, start * (1 - e));
+      if (p < 1) raf = requestAnimationFrame(step);
+    })(t0);
+  }
+  topBtn.addEventListener("click", toTop);
+  window.addEventListener("touchstart", function () { cancelAnimationFrame(raf); }, { passive: true });
+
+  // Secret bottom corners: a quick tap (not a scroll) sets the next result. Silent, no visual change.
+  var down = null;
+  document.addEventListener("pointerdown", function (e) {
+    down = { x: e.clientX, y: e.clientY, t: Date.now() };
+  });
+  document.addEventListener("pointerup", function (e) {
+    if (!down) return;
+    var moved = Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y);
+    var quick = Date.now() - down.t < 700;
+    down = null;
+    if (moved > 12 || !quick) return;
+    if (e.target.closest && e.target.closest("button, input, form")) return;
+    var w = window.innerWidth, h = window.innerHeight;
+    if (e.clientY < h * 0.85) return;
+    if (e.clientX < w * 0.28) forced = "n";
+    else if (e.clientX > w * 0.72) forced = "g";
+  });
+  document.addEventListener("pointercancel", function () { down = null; });
+
+  fill();
+})();
+</script>
+</body>
+</html>
