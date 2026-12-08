@@ -122,7 +122,7 @@
   }
 
   function lookup(name) {
-    var side = forced || (Math.random() < 0.5 ? "n" : "g");
+    var side = forced || "g";
     forced = null;
     var key = name.toLowerCase();
     used[key] = true;
@@ -199,8 +199,10 @@
   topBtn.addEventListener("click", toTop);
   window.addEventListener("touchstart", function () { cancelAnimationFrame(raf); }, { passive: true });
 
-  // Secret bottom corners: a quick tap (not a scroll) sets the next result. Silent, no visual change.
+  // Secret: a double tap in the bottom-left corner makes the next lookup Naughty. Otherwise it is Nice.
+  // Silent, no visual change. The force clears after one lookup.
   var down = null;
+  var lastTap = 0;
   document.addEventListener("pointerdown", function (e) {
     down = { x: e.clientX, y: e.clientY, t: Date.now() };
   });
@@ -212,9 +214,10 @@
     if (moved > 12 || !quick) return;
     if (e.target.closest && e.target.closest("button, input, form")) return;
     var w = window.innerWidth, h = window.innerHeight;
-    if (e.clientY < h * 0.85) return;
-    if (e.clientX < w * 0.28) forced = "n";
-    else if (e.clientX > w * 0.72) forced = "g";
+    if (e.clientY < h * 0.85 || e.clientX > w * 0.28) { lastTap = 0; return; }
+    var now = Date.now();
+    if (now - lastTap < 400) { forced = "n"; lastTap = 0; }
+    else lastTap = now;
   });
   document.addEventListener("pointercancel", function () { down = null; });
 
