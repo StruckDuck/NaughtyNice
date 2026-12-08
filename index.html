@@ -142,11 +142,14 @@
     var el = document.elementFromPoint(window.innerWidth / 2, hb + 6);
     var cur = el && el.closest ? el.closest(".row") : null;
     var startIdx = cur ? Array.prototype.indexOf.call(list.children, cur) : 0;
-    // Down by default. More than 3 screens deep, it may scroll up instead (50/50).
+    // Down 75% of the time. More than 3 screens deep, it scrolls up 25% of the time,
+    // but an upward scroll always lands at least 2 screens below the top.
+    var rowH = list.children[0].offsetHeight || 45;
+    var minIdx = Math.ceil((window.innerHeight * 2) / rowH);
     var dir = 1;
-    if (window.scrollY > window.innerHeight * 3 && startIdx >= 56 && Math.random() < 0.5) dir = -1;
+    if (window.scrollY > window.innerHeight * 3 && startIdx - minIdx >= 50 && Math.random() < 0.25) dir = -1;
     var dist = 50 + Math.floor(Math.random() * 150);
-    if (dir < 0) dist = Math.min(dist, startIdx - 6);
+    if (dir < 0) dist = Math.min(dist, startIdx - minIdx);
     var idx = startIdx + dir * dist;
     while (list.children.length < idx + 40) addRows(20);
     var row = list.children[idx];
