@@ -3,6 +3,7 @@
   "short_name": "THE LIST",
   "start_url": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#496045",
   "theme_color": "#5d151e",
   "icons": [

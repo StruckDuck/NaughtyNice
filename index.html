@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>THE LIST</title>
 <meta name="apple-mobile-web-app-title" content="THE LIST">
 <meta name="theme-color" content="#5d151e">
@@ -17,7 +17,8 @@
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { margin:0; background:#496045; color:#3a2a14;
     font-family:"Macondo Swash Caps", Georgia, serif; }
-  body { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:manipulation; }
+  body { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:pan-y; }
+  html { touch-action:pan-y; }
 
   #page { position:relative; width:var(--W); margin:0 auto; min-height:100vh; }
   .layer { position:absolute; left:0; right:0; pointer-events:none; background-repeat:no-repeat; }
@@ -130,7 +131,6 @@
     "James Bennett Gray Mendoza Ruiz Hughes Price Alvarez Castillo Sanders Patel Myers Long Ross Foster").split(" ");
 
   // The names at the very top are the same every time, so the last blur frame matches them exactly
-  var TOP = ["Levi B.", "Victor R.", "Levi R.", "Dean H.", "Henry R.", "Maya W.", "Delia W.", "Amelia E.", "Hannah J.", "Logan M.", "Zane R.", "Colin G.", "Wren G.", "Levi W.", "Paige W.", "Derek L.", "Trevor J.", "Holly O.", "Isabella D.", "Ava H.", "Lily K.", "Noah R.", "Ryan C.", "Dean S.", "Piper R.", "Colin N.", "Jonah S.", "Lorena H.", "Claire W.", "Gabriel E.", "Ivy H.", "Kira A.", "Riley R.", "Jack R.", "Nora B.", "Isabella R.", "Tara W.", "Landon W.", "Caleb R.", "Isabella W.", "Hector S.", "Wyatt C.", "Sophia S.", "Stella P.", "Hazel T.", "Mason R.", "Naomi S.", "Victor G.", "Zoe B.", "Logan F.", "Layla J.", "Aurora R.", "James M.", "Carter P.", "Amelia J.", "Lucas R.", "Yara M.", "Ella M.", "Cole H.", "Scarlett S.", "Tara T.", "Dylan C.", "Eli A.", "Wyatt S.", "Zoe R.", "Hannah W.", "Grace W.", "Hazel C.", "Bethany K.", "Amelia G.", "Abigail R.", "Brooklyn K.", "Liam F.", "Delia N.", "Holly N.", "Eli M.", "Mason L.", "Grace H.", "Colin Y.", "Liam K."];
   var list = document.getElementById("list");
   var header = document.querySelector("header");
   var topBtn = document.getElementById("top");
@@ -237,8 +237,8 @@
       var r = document.createElement("div");
       r.className = "row";
       var n = list.children.length + i;
-      var a = document.createElement("div"); a.className = "cell n"; a.textContent = TOP[n * 2] || genName(); fitCell(a);
-      var b = document.createElement("div"); b.className = "cell g"; b.textContent = TOP[n * 2 + 1] || genName(); fitCell(b);
+      var a = document.createElement("div"); a.className = "cell n"; a.textContent = genName(); fitCell(a);
+      var b = document.createElement("div"); b.className = "cell g"; b.textContent = genName(); fitCell(b);
       r.appendChild(a); r.appendChild(b); frag.appendChild(r);
     }
     list.appendChild(frag);
@@ -325,7 +325,7 @@
   function glide(target, dur, done) {
     var start = window.scrollY, t0 = performance.now(), vh = window.innerHeight;
     cancelAnimationFrame(raf);
-    blurActive = Math.abs(target - start) > 4 * vh; lastScrollAt = t0;
+    blurActive = Math.abs(target - start) > 4 * vh; stopDecay = 0.85; lastScrollAt = t0;
     if (blurActive && !blurRaf) { lastY = start; lastT = t0; blurRaf = requestAnimationFrame(blurTick); }
     (function step(t) {
       var p = Math.min(1, (t - t0) / dur);
@@ -354,14 +354,17 @@
     var screens = start / window.innerHeight;
     var D;
     D = Math.min(3200, Math.max(500, 600 + 450 * Math.log(1 + screens)));   // about 1.2s from 3 screens down, 3s from hundreds
-    var t0 = performance.now();
+    var t0 = performance.now(), py = start, pt = t0;
     cancelAnimationFrame(raf);
-    blurActive = topMode = screens > 4; lastScrollAt = t0;
+    blurActive = screens > 4; stopDecay = 0.55; lastScrollAt = t0;   // blur only if it is a long way up
     if (!blurRaf) { lastY = window.scrollY; lastT = t0; blurRaf = requestAnimationFrame(blurTick); }
     (function step(t) {
       var p = Math.min(1, (t - t0) / D);
       var e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;   // speeds up, then eases to a stop
       window.scrollTo(0, start * (1 - e));
+      // End the blur early enough (allowing for how fast it is moving) that the last 2 screens are fully sharp
+      var sp = Math.abs(window.scrollY - py) / Math.max(1, t - pt) * 1000; py = window.scrollY; pt = t;
+      if (blurActive && window.scrollY < 2 * window.innerHeight + sp * 0.06) blurActive = false;
       if (p < 1) raf = requestAnimationFrame(step); else blurActive = false;
     })(t0);
   }
@@ -371,7 +374,7 @@
   // Motion blur. Ready-made smeared frames (three strengths) fade in over the list when it moves fast
   // and step down to sharp as it slows. Nothing is blurred live.
   var blurBox = document.getElementById("blur");
-  var topBlurEl = document.getElementById("topBlur"), topMode = false;
+  var topBlurEl = document.getElementById("topBlur"), topMode = false, stopDecay = 0.85;
   var blurLayers = [], blurActive = false, FRAMES = 3, vS = 0, lastY = window.scrollY, lastT = 0, lastSwap = 0, lastScrollAt = 0, blurRaf = 0;
   for (var bl = 0; bl < 3; bl++) {
     var bd = document.createElement("div"); bd.className = "blurlayer"; blurBox.appendChild(bd); blurLayers.push(bd);
@@ -401,7 +404,7 @@
     var dt = Math.max(1, t - lastT), y = window.scrollY;
     var v = blurActive ? Math.abs(y - lastY) / dt * 1000 : 0;   // blur only on the Top button scroll
     lastY = y; lastT = t;
-    vS = Math.max(v, vS * 0.85);      // quick to blur, eases off as the list slows
+    vS = Math.max(v, vS * (blurActive ? 0.85 : stopDecay));      // quick to blur, eases off once it ends
     applyBlur(t);
     if (vS > 200 || t - lastScrollAt < 150) blurRaf = requestAnimationFrame(blurTick);
     else { blurRaf = 0; vS = 0; topMode = false; applyBlur(t); }
@@ -411,7 +414,19 @@
     if (!blurRaf && blurActive) { lastY = window.scrollY; lastT = lastScrollAt; blurRaf = requestAnimationFrame(blurTick); }
   }, { passive: true });
 
-  // Secret: a double tap in the bottom-left corner makes the next lookup Naughty. Otherwise it is Nice.
+  // No page zoom: block pinch and double tap zoom, and try to hold the screen upright where the browser allows it
+  ["gesturestart", "gesturechange", "gestureend"].forEach(function (g) {
+    document.addEventListener(g, function (e) { e.preventDefault(); });
+  });
+  var lastTouchEnd = 0;
+  document.addEventListener("touchend", function (e) {
+    var now = Date.now();
+    if (now - lastTouchEnd < 350 && !(e.target.closest && e.target.closest("input, button"))) e.preventDefault();
+    lastTouchEnd = now;
+  }, { passive: false });
+  try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock("portrait").catch(function () {}); } catch (err) {}
+
+  // Secret: a double tap anywhere in the bottom 20% of the screen makes the next lookup Naughty. Otherwise it is Nice.
   // Silent, no visual change. The force clears after one lookup.
   var down = null;
   var lastTap = 0;
@@ -426,7 +441,7 @@
     if (moved > 12 || !quick) return;
     if (e.target.closest && e.target.closest("button, input, form")) return;
     var w = window.innerWidth, h = window.innerHeight;
-    if (e.clientY < h * 0.85 || e.clientX > w * 0.28) { lastTap = 0; return; }
+    if (e.clientY < h * 0.8) { lastTap = 0; return; }
     var now = Date.now();
     if (now - lastTap < 400) { forced = "n"; lastTap = 0; }
     else lastTap = now;
