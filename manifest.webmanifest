@@ -3,8 +3,8 @@
   "short_name": "THE LIST",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f0e2bd",
-  "theme_color": "#f0e2bd",
+  "background_color": "#496045",
+  "theme_color": "#5d151e",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
