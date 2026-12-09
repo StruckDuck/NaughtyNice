@@ -10,11 +10,13 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
-  @font-face { font-family:"St Nicholas"; src:url(fonts/StNicholas.ttf) format("truetype"); font-display:block; }
+  @font-face { font-family:"Macondo Swash Caps"; src:url(fonts/MacondoSwashCaps-latin.woff2) format("woff2"); font-display:block; }
+  @font-face { font-family:"Morris Roman"; src:url(fonts/MorrisRoman-Black.ttf) format("truetype"); font-display:block; }
+  @font-face { font-family:"Black Chancery"; src:url(fonts/BlackChancery.ttf) format("truetype"); font-display:block; }
   :root { --W:min(100vw, 520px); }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { margin:0; background:#496045; color:#3a2a14;
-    font-family:"St Nicholas", Georgia, serif; }
+    font-family:"Macondo Swash Caps", Georgia, serif; }
   body { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:manipulation; }
 
   #page { position:relative; width:var(--W); margin:0 auto; min-height:100vh; }
@@ -22,14 +24,22 @@
   #bgBody { z-index:1; top:calc(var(--headH) - 1px); bottom:0;
     background:url(art/bg_tile.png) 0 1px / var(--W) var(--tileH) repeat-y; }
   #bgHead { z-index:2; top:0; height:var(--headH); background:url(art/bg_head.png) 0 0 / 100% 100% no-repeat; }
-  #listTile { z-index:3; top:calc(var(--lhTop) + var(--lhH) - 1px); bottom:0;
-    background:url(art/list_tile.png) 0 1px / var(--W) var(--ltH) repeat-y; }
+  /* Each piece runs 1px under the next one (and the first under the list head) so no hairline can show on any screen */
+  #listTiles { z-index:3; top:calc(var(--lhTop) + var(--lhH) - 1px); bottom:0; overflow:hidden; }
+  .tile { display:block; width:100%; height:calc(var(--ltH) + 1px); margin-bottom:-1px; background-size:100% 100%; background-repeat:no-repeat; }
+  .tile.t1 { background-image:url(art/list_tile_1.png); }
+  .tile.t2 { background-image:url(art/list_tile_2.png); }
+  .tile.t3 { background-image:url(art/list_tile_3.png); }
   #listHead { z-index:4; top:var(--lhTop); height:var(--lhH); background:url(art/list_head.png) 0 0 / 100% 100% no-repeat; }
+
+  #checks { z-index:5; top:var(--chkTop); height:var(--chkH); background:url(art/checks.png) 0 0 / 100% 100% no-repeat; }
+  #stains { position:absolute; left:0; top:0; width:100%; height:0; z-index:5; pointer-events:none; }
+  .stain { position:absolute; background:url(art/stain.png) center / 100% 100% no-repeat; }
 
   #list { position:relative; z-index:5; padding-top:var(--listTop); padding-left:var(--padL); }
   .row { display:grid; grid-template-columns:var(--colL) var(--gap) var(--colR); }
-  .cell { min-height:46px; padding:4px; display:flex; align-items:center; justify-content:center; text-align:center;
-    font-family:"St Nicholas", Georgia, serif; font-size:20px; line-height:1.1; white-space:nowrap;
+  .cell { min-height:var(--rowH, 46px); padding:4px; display:flex; align-items:center; justify-content:center; text-align:center;
+    font-family:"Macondo Swash Caps", Georgia, serif; font-size:20px; line-height:1.1; white-space:nowrap;
     position:relative; isolation:isolate; }
   .cell.n { grid-column:1; color:#9e160a; }
   .cell.g { grid-column:3; color:#4d6526; }
@@ -70,12 +80,25 @@
 <div id="page">
   <div id="bgBody" class="layer" aria-hidden="true"></div>
   <div id="bgHead" class="layer" aria-hidden="true"></div>
-  <div id="listTile" class="layer" aria-hidden="true"></div>
+  <div id="listTiles" class="layer" aria-hidden="true"></div>
   <div id="listHead" class="layer" aria-hidden="true"></div>
+  <div id="checks" class="layer" aria-hidden="true"></div>
   <svg id="heads" viewBox="0 0 1290 1100" preserveAspectRatio="none" aria-hidden="true">
-    <text x="396" y="930" text-anchor="middle" font-family="'St Nicholas', Georgia, serif" font-size="130" fill="#9e160a">Naughty</text>
-    <text x="861" y="930" text-anchor="middle" font-family="'St Nicholas', Georgia, serif" font-size="130" fill="#4d6526">Nice</text>
+    <defs>
+      <!-- Rough ink look for the headings: slightly wobbly edges -->
+      <filter id="rough" x="-5%" y="-15%" width="110%" height="140%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" result="warp"/>
+        <feDisplacementMap in="SourceGraphic" in2="warp" scale="4.5" xChannelSelector="R" yChannelSelector="G" result="wobble"/>
+        <feTurbulence type="fractalNoise" baseFrequency="0.2" numOctaves="2" seed="9" result="fine"/>
+        <feDisplacementMap in="wobble" in2="fine" scale="1.5" xChannelSelector="G" yChannelSelector="B"/>
+      </filter>
+    </defs>
+    <g filter="url(#rough)">
+      <text x="375" y="980" text-anchor="middle" font-family="'Morris Roman', Georgia, serif" font-size="130" fill="#9e160a">Naughty</text>
+      <text x="912" y="980" text-anchor="middle" font-family="'Black Chancery', Georgia, serif" font-size="130" fill="#4d6526">Nice</text>
+    </g>
   </svg>
+  <div id="stains" aria-hidden="true"></div>
   <main id="list"></main>
 </div>
 <button id="top" type="button">&#8593; Top</button>
@@ -122,20 +145,31 @@
     set("--gap", r(115 * u));
     set("--colR", r(415 * u));
     set("--svgH", r(1100 * u));
+    set("--chkTop", r(700 * u));
+    set("--chkH", r(160 * u));
+    set("--stainW", r(260 * u * STAIN_SCALE));
+    U = u;
+    MAXN = 26 * W / 390;   // names scale with the screen so they keep their size next to the art
+    set("--rowH", 46 * W / 390);
     colLpx = r(430 * u); colRpx = r(415 * u);
   }
   var colLpx = 130, colRpx = 125, MAXN = 26, started = false;
+  var STAIN_SCALE = 1.0, U = 1;   // cocoa stain size relative to the art
+  var tilesEl = document.getElementById("listTiles");
+  var stainsEl = document.getElementById("stains");
+  var lastTile = 0, nextStainY = 0;
   layout();
   window.addEventListener("resize", function () {
     layout();
     var all = list.querySelectorAll(".cell");
     for (var i = 0; i < all.length; i++) fitCell(all[i]);
+    ensureTiles();
   });
 
   // Fit each name on one line: short names are big, long names shrink to fit the column
   var mctx = document.createElement("canvas").getContext("2d");
   function fitCell(c) {
-    mctx.font = '100px "St Nicholas", Georgia, serif';
+    mctx.font = '100px "Macondo Swash Caps", Georgia, serif';
     var w = mctx.measureText(c.textContent).width / 100;
     var avail = (c.classList.contains("n") ? colLpx : colRpx) - 8;
     c.style.fontSize = Math.min(MAXN, (avail / w) * 0.97).toFixed(1) + "px";
@@ -148,8 +182,43 @@
   function rnd(a) { return a[Math.floor(Math.random() * a.length)]; }
   function genName() {
     var n;
-    do { n = rnd(FIRST) + " " + rnd(LAST); } while (used[n.toLowerCase()]);
+    do { n = rnd(FIRST) + " " + rnd(LAST).charAt(0) + "."; } while (used[n.toLowerCase()]);
     return n;
+  }
+
+  // Random order of the three scroll pieces, never the same one twice in a row
+  function ensureTiles() {
+    var ltH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ltH")) || 1;
+    var need = Math.ceil(tilesEl.offsetHeight / ltH) + 1;
+    while (tilesEl.children.length < need) {
+      var k;
+      do { k = 1 + Math.floor(Math.random() * 3); } while (k === lastTile);
+      lastTile = k;
+      var d = document.createElement("div");
+      d.className = "tile t" + k;
+      tilesEl.appendChild(d);
+    }
+  }
+
+  // Cocoa stain and crumbs: one every 12 to 16 screens, kept in the strip between the names,
+  // with random rotation, mirroring and position.
+  function placeStains() {
+    var vh = window.innerHeight;
+    if (!nextStainY) nextStainY = (12 + Math.random() * 4) * vh;
+    var pageH = document.documentElement.scrollHeight;
+    var w = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--stainW")) || 60;
+    while (nextStainY < pageH) {
+      var d = document.createElement("div");
+      d.className = "stain";
+      var cx = (647.5 + (Math.random() * 2 - 1) * 30) * U;   // centre of the strip, plus or minus
+      var cy = nextStainY;
+      d.style.width = w + "px"; d.style.height = w + "px";
+      d.style.left = (cx - w / 2) + "px"; d.style.top = (cy - w / 2) + "px";
+      d.style.transform = "rotate(" + Math.floor(Math.random() * 360) + "deg) scaleX(" + (Math.random() < 0.5 ? -1 : 1) + ")";
+      d.dataset.u = U;
+      stainsEl.appendChild(d);
+      nextStainY += (12 + Math.random() * 4) * vh;
+    }
   }
   function addRows(k) {
     var frag = document.createDocumentFragment();
@@ -165,6 +234,8 @@
   function fill() {
     if (!started) return;
     while (document.documentElement.scrollHeight < window.innerHeight + window.scrollY + 3500) addRows(20);
+    ensureTiles();
+    placeStains();
   }
 
   var ticking = false;
@@ -179,10 +250,13 @@
   }, { passive: true });
 
   function tidy(s) {
-    return s.trim().replace(/\s+/g, " ").split(" ").map(function (w) {
+    var parts = s.trim().replace(/\s+/g, " ").split(" ").map(function (w) {
       if (w === w.toLowerCase() || w === w.toUpperCase()) return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
       return w;
-    }).join(" ");
+    });
+    // First name and last initial, like the rest of the list
+    if (parts.length > 1) return parts[0] + " " + parts[parts.length - 1].charAt(0).toUpperCase() + ".";
+    return parts[0];
   }
 
   function lookup(name) {
@@ -217,6 +291,7 @@
     if (dir < 0) dist = Math.min(dist, startIdx - minIdx);
     var idx = startIdx + dir * dist;
     while (list.children.length < idx + 40) addRows(20);
+    ensureTiles(); placeStains();
     var row = list.children[idx];
 
     var cell = row.querySelector(".cell." + side);
@@ -297,7 +372,8 @@
 
   function start() { started = true; fill(); }
   if (document.fonts && document.fonts.load) {
-    document.fonts.load('20px "St Nicholas"').then(start, start);
+    Promise.all([document.fonts.load('20px "Macondo Swash Caps"'), document.fonts.load('20px "Morris Roman"'),
+      document.fonts.load('20px "Black Chancery"')]).then(start, start);
   } else { start(); }
 })();
 </script>
