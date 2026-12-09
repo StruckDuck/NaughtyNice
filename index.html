@@ -39,6 +39,8 @@
   /* Motion blur: ready-made smeared name frames shown over the list while it moves fast */
   #blur { position:fixed; top:0; bottom:0; left:50%; transform:translateX(-50%); width:var(--W); overflow:hidden;
     pointer-events:none; z-index:6; }
+  #topBlur { position:absolute; left:0; top:0; width:100%; height:calc(var(--W) * 2200 / 860); z-index:6; pointer-events:none;
+    opacity:0; background:url(art/blur/top.webp) 0 0 / 100% 100% no-repeat; }
   .blurlayer { position:absolute; inset:0; opacity:0; background-repeat:no-repeat; background-size:100% auto; }
 
   #list { position:relative; z-index:5; padding-top:var(--listTop); padding-left:var(--padL); }
@@ -104,6 +106,7 @@
     </g>
   </svg>
   <div id="stains" aria-hidden="true"></div>
+  <div id="topBlur" aria-hidden="true"></div>
   <main id="list"></main>
 </div>
 <div id="blur" aria-hidden="true"></div>
@@ -126,6 +129,8 @@
     "Cooper Peterson Bailey Reed Kelly Howard Ramos Kim Cox Ward Richardson Watson Brooks Chavez Wood " +
     "James Bennett Gray Mendoza Ruiz Hughes Price Alvarez Castillo Sanders Patel Myers Long Ross Foster").split(" ");
 
+  // The names at the very top are the same every time, so the last blur frame matches them exactly
+  var TOP = ["Levi B.", "Victor R.", "Levi R.", "Dean H.", "Henry R.", "Maya W.", "Delia W.", "Amelia E.", "Hannah J.", "Logan M.", "Zane R.", "Colin G.", "Wren G.", "Levi W.", "Paige W.", "Derek L.", "Trevor J.", "Holly O.", "Isabella D.", "Ava H.", "Lily K.", "Noah R.", "Ryan C.", "Dean S.", "Piper R.", "Colin N.", "Jonah S.", "Lorena H.", "Claire W.", "Gabriel E.", "Ivy H.", "Kira A.", "Riley R.", "Jack R.", "Nora B.", "Isabella R.", "Tara W.", "Landon W.", "Caleb R.", "Isabella W.", "Hector S.", "Wyatt C.", "Sophia S.", "Stella P.", "Hazel T.", "Mason R.", "Naomi S.", "Victor G.", "Zoe B.", "Logan F.", "Layla J.", "Aurora R.", "James M.", "Carter P.", "Amelia J.", "Lucas R.", "Yara M.", "Ella M.", "Cole H.", "Scarlett S.", "Tara T.", "Dylan C.", "Eli A.", "Wyatt S.", "Zoe R.", "Hannah W.", "Grace W.", "Hazel C.", "Bethany K.", "Amelia G.", "Abigail R.", "Brooklyn K.", "Liam F.", "Delia N.", "Holly N.", "Eli M.", "Mason L.", "Grace H.", "Colin Y.", "Liam K."];
   var list = document.getElementById("list");
   var header = document.querySelector("header");
   var topBtn = document.getElementById("top");
@@ -231,8 +236,9 @@
     for (var i = 0; i < k; i++) {
       var r = document.createElement("div");
       r.className = "row";
-      var a = document.createElement("div"); a.className = "cell n"; a.textContent = genName(); fitCell(a);
-      var b = document.createElement("div"); b.className = "cell g"; b.textContent = genName(); fitCell(b);
+      var n = list.children.length + i;
+      var a = document.createElement("div"); a.className = "cell n"; a.textContent = TOP[n * 2] || genName(); fitCell(a);
+      var b = document.createElement("div"); b.className = "cell g"; b.textContent = TOP[n * 2 + 1] || genName(); fitCell(b);
       r.appendChild(a); r.appendChild(b); frag.appendChild(r);
     }
     list.appendChild(frag);
@@ -317,14 +323,17 @@
 
   // Spin down the list, slowing to a stop on the target
   function glide(target, dur, done) {
-    var start = window.scrollY, t0 = performance.now();
+    var start = window.scrollY, t0 = performance.now(), vh = window.innerHeight;
     cancelAnimationFrame(raf);
+    blurActive = Math.abs(target - start) > 4 * vh; lastScrollAt = t0;
+    if (blurActive && !blurRaf) { lastY = start; lastT = t0; blurRaf = requestAnimationFrame(blurTick); }
     (function step(t) {
       var p = Math.min(1, (t - t0) / dur);
       var e = 1 - Math.pow(1 - p, 4);
       window.scrollTo(0, start + (target - start) * e);
+      if (blurActive && Math.abs(target - window.scrollY) < 2 * vh) blurActive = false;   // sharp for the last 2 screens
       if (p < 1) raf = requestAnimationFrame(step);
-      else if (done) done();
+      else { blurActive = false; if (done) done(); }
     })(t0);
   }
 
@@ -347,7 +356,7 @@
     D = Math.min(3200, Math.max(500, 600 + 450 * Math.log(1 + screens)));   // about 1.2s from 3 screens down, 3s from hundreds
     var t0 = performance.now();
     cancelAnimationFrame(raf);
-    blurActive = true; lastScrollAt = t0;
+    blurActive = topMode = screens > 4; lastScrollAt = t0;
     if (!blurRaf) { lastY = window.scrollY; lastT = t0; blurRaf = requestAnimationFrame(blurTick); }
     (function step(t) {
       var p = Math.min(1, (t - t0) / D);
@@ -362,6 +371,7 @@
   // Motion blur. Ready-made smeared frames (three strengths) fade in over the list when it moves fast
   // and step down to sharp as it slows. Nothing is blurred live.
   var blurBox = document.getElementById("blur");
+  var topBlurEl = document.getElementById("topBlur"), topMode = false;
   var blurLayers = [], blurActive = false, FRAMES = 3, vS = 0, lastY = window.scrollY, lastT = 0, lastSwap = 0, lastScrollAt = 0, blurRaf = 0;
   for (var bl = 0; bl < 3; bl++) {
     var bd = document.createElement("div"); bd.className = "blurlayer"; blurBox.appendChild(bd); blurLayers.push(bd);
@@ -375,7 +385,9 @@
     var o1 = tri(vS, 2500, 6000, 14000);
     var o2 = clamp01((vS - 6000) / 8000);
     blurLayers[0].style.opacity = o0; blurLayers[1].style.opacity = o1; blurLayers[2].style.opacity = o2;
-    list.style.opacity = 1 - clamp01((vS - 700) / 900);   // the real names fade out completely while it blurs
+    list.style.opacity = 1 - 0.8 * clamp01((vS - 300) / 2200);
+    // Coming up to the top: the last frame is a blur of the real top names, so it melts into the sharp ones with no jump
+    topBlurEl.style.opacity = topMode && window.scrollY < window.innerHeight * 1.5 ? clamp01((vS - 100) / 500) * (1 - o0) : 0;
     if (t - lastSwap > 60) {
       lastSwap = t;
       var W = Math.min(window.innerWidth, 520), fh = W * 2200 / 860, room = Math.max(0, fh - window.innerHeight);
@@ -392,7 +404,7 @@
     vS = Math.max(v, vS * 0.85);      // quick to blur, eases off as the list slows
     applyBlur(t);
     if (vS > 200 || t - lastScrollAt < 150) blurRaf = requestAnimationFrame(blurTick);
-    else { blurRaf = 0; vS = 0; applyBlur(t); }
+    else { blurRaf = 0; vS = 0; topMode = false; applyBlur(t); }
   }
   window.addEventListener("scroll", function () {
     lastScrollAt = performance.now();
