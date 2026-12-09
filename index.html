@@ -347,20 +347,22 @@
     D = Math.min(3200, Math.max(500, 600 + 450 * Math.log(1 + screens)));   // about 1.2s from 3 screens down, 3s from hundreds
     var t0 = performance.now();
     cancelAnimationFrame(raf);
+    blurActive = true; lastScrollAt = t0;
+    if (!blurRaf) { lastY = window.scrollY; lastT = t0; blurRaf = requestAnimationFrame(blurTick); }
     (function step(t) {
       var p = Math.min(1, (t - t0) / D);
       var e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;   // speeds up, then eases to a stop
       window.scrollTo(0, start * (1 - e));
-      if (p < 1) raf = requestAnimationFrame(step);
+      if (p < 1) raf = requestAnimationFrame(step); else blurActive = false;
     })(t0);
   }
   topBtn.addEventListener("click", toTop);
-  window.addEventListener("touchstart", function () { cancelAnimationFrame(raf); }, { passive: true });
+  window.addEventListener("touchstart", function () { cancelAnimationFrame(raf); blurActive = false; }, { passive: true });
 
   // Motion blur. Ready-made smeared frames (three strengths) fade in over the list when it moves fast
   // and step down to sharp as it slows. Nothing is blurred live.
   var blurBox = document.getElementById("blur");
-  var blurLayers = [], FRAMES = 3, vS = 0, lastY = window.scrollY, lastT = 0, lastSwap = 0, lastScrollAt = 0, blurRaf = 0;
+  var blurLayers = [], blurActive = false, FRAMES = 3, vS = 0, lastY = window.scrollY, lastT = 0, lastSwap = 0, lastScrollAt = 0, blurRaf = 0;
   for (var bl = 0; bl < 3; bl++) {
     var bd = document.createElement("div"); bd.className = "blurlayer"; blurBox.appendChild(bd); blurLayers.push(bd);
     for (var bf = 0; bf < FRAMES; bf++) { var im = new Image(); im.src = blurSrc(bl, bf); }
@@ -373,7 +375,7 @@
     var o1 = tri(vS, 2500, 6000, 14000);
     var o2 = clamp01((vS - 6000) / 8000);
     blurLayers[0].style.opacity = o0; blurLayers[1].style.opacity = o1; blurLayers[2].style.opacity = o2;
-    list.style.opacity = 1 - 0.8 * clamp01((vS - 900) / 5100);
+    list.style.opacity = 1 - clamp01((vS - 700) / 900);   // the real names fade out completely while it blurs
     if (t - lastSwap > 60) {
       lastSwap = t;
       var W = Math.min(window.innerWidth, 520), fh = W * 2200 / 860, room = Math.max(0, fh - window.innerHeight);
@@ -385,7 +387,7 @@
   }
   function blurTick(t) {
     var dt = Math.max(1, t - lastT), y = window.scrollY;
-    var v = Math.abs(y - lastY) / dt * 1000;
+    var v = blurActive ? Math.abs(y - lastY) / dt * 1000 : 0;   // blur only on the Top button scroll
     lastY = y; lastT = t;
     vS = Math.max(v, vS * 0.85);      // quick to blur, eases off as the list slows
     applyBlur(t);
@@ -394,7 +396,7 @@
   }
   window.addEventListener("scroll", function () {
     lastScrollAt = performance.now();
-    if (!blurRaf) { lastY = window.scrollY; lastT = lastScrollAt; blurRaf = requestAnimationFrame(blurTick); }
+    if (!blurRaf && blurActive) { lastY = window.scrollY; lastT = lastScrollAt; blurRaf = requestAnimationFrame(blurTick); }
   }, { passive: true });
 
   // Secret: a double tap in the bottom-left corner makes the next lookup Naughty. Otherwise it is Nice.
