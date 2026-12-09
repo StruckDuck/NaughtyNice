@@ -322,15 +322,30 @@
   }
 
   // Spin down the list, slowing to a stop on the target
+  // Long scrolls: speed up, cruise, then slow steadily to a stop over the last 2 screens (where the blur is off).
+  // Returns the distance covered after `el` ms, for a trip of `dist` px that should take about T ms.
+  function longTrip(dist, T, L) {
+    var v = ((dist - L) / 0.9 + 2 * L) / T, TA = (dist - L) / (0.9 * v), ta = 0.2 * TA, tB = 2 * L / v;
+    return function (el) {
+      if (el <= 0) return 0;
+      if (el < ta) return 0.5 * (v / ta) * el * el;
+      if (el < TA) return v * ta / 2 + v * (el - ta);
+      var tau = el - TA;
+      if (tau < tB) return dist - L + v * tau - v * tau * tau / (2 * tB);
+      return dist;
+    };
+  }
+
   function glide(target, dur, done) {
     var start = window.scrollY, t0 = performance.now(), vh = window.innerHeight;
     cancelAnimationFrame(raf);
     blurActive = Math.abs(target - start) > 4 * vh; stopDecay = 0.85; lastScrollAt = t0;
     if (blurActive && !blurRaf) { lastY = start; lastT = t0; blurRaf = requestAnimationFrame(blurTick); }
+    var long = Math.abs(target - start) > 4 * vh, trip = long ? longTrip(Math.abs(target - start), dur, 2 * vh) : null, dir = target > start ? 1 : -1;
     (function step(t) {
       var p = Math.min(1, (t - t0) / dur);
-      var e = 1 - Math.pow(1 - p, 4);
-      window.scrollTo(0, start + (target - start) * e);
+      if (long) window.scrollTo(0, start + dir * trip(t - t0));
+      else window.scrollTo(0, start + (target - start) * (1 - Math.pow(1 - p, 4)));
       if (blurActive && Math.abs(target - window.scrollY) < 2 * vh) blurActive = false;   // sharp for the last 2 screens
       if (p < 1) raf = requestAnimationFrame(step);
       else { blurActive = false; if (done) done(); }
@@ -358,13 +373,14 @@
     cancelAnimationFrame(raf);
     blurActive = screens > 4; stopDecay = 0.55; lastScrollAt = t0;   // blur only if it is a long way up
     if (!blurRaf) { lastY = window.scrollY; lastT = t0; blurRaf = requestAnimationFrame(blurTick); }
+    var long = screens > 4, trip = long ? longTrip(start, D, 2 * window.innerHeight) : null;
     (function step(t) {
       var p = Math.min(1, (t - t0) / D);
-      var e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;   // speeds up, then eases to a stop
-      window.scrollTo(0, start * (1 - e));
+      var e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;   // short trips: speeds up, then eases to a stop
+      window.scrollTo(0, long ? start - trip(t - t0) : start * (1 - e));
       // End the blur early enough (allowing for how fast it is moving) that the last 2 screens are fully sharp
       var sp = Math.abs(window.scrollY - py) / Math.max(1, t - pt) * 1000; py = window.scrollY; pt = t;
-      if (blurActive && window.scrollY < 2 * window.innerHeight + sp * 0.06) blurActive = false;
+      if (blurActive && window.scrollY < 2 * window.innerHeight + sp * 0.03) blurActive = false;
       if (p < 1) raf = requestAnimationFrame(step); else blurActive = false;
     })(t0);
   }
