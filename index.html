@@ -274,6 +274,7 @@
   function lookup(name) {
     var side = forced || "g";
     forced = null;
+    if (/^joshua?\b/i.test(name)) side = "g";   // anyone named Josh is always nice
     var key = name.toLowerCase();
     used[key] = true;
 
